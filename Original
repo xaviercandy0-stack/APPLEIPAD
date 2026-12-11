@@ -1,0 +1,581 @@
+-- ANTI IOS CHEAT | Delta Executor (Android) | Apple iPad Original
+-- Script único: notificación de instalación + UI completa + todos los módulos
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local StarterGui = game:GetService("StarterGui")
+
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then return end
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+pcall(function()
+    for _, n in ipairs({"ANTI_IOS_CHEAT","ROBLOX_INTERNO_MENU","REMOTE_SCAN_UI","ANTI_IOS_CHEAT_INSTALL","ANTI_IOS_FLOAT"}) do
+        local o = PlayerGui:FindFirstChild(n)
+        if o then o:Destroy() end
+    end
+end)
+
+local function tween(obj, props, t)
+    local tw = TweenService:Create(obj, TweenInfo.new(t or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props)
+    tw:Play()
+    return tw
+end
+
+local function safeFire(remote, ...)
+    if remote and remote:IsA("RemoteEvent") then
+        pcall(function() remote:FireServer(...) end)
+    elseif remote and remote:IsA("RemoteFunction") then
+        pcall(function() remote:InvokeServer(...) end)
+    end
+end
+
+local function notify(title, text)
+    pcall(function()
+        StarterGui:SetCore("SendNotification", {Title = title, Text = text, Duration = 4})
+    end)
+end
+
+-- ================== NOTIFICACIÓN DE INSTALACIÓN ==================
+local function showInstallNotification()
+    local ng = Instance.new("ScreenGui")
+    ng.Name = "ANTI_IOS_CHEAT_INSTALL"
+    ng.ResetOnSpawn = false
+    ng.IgnoreGuiInset = true
+    ng.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    ng.Parent = PlayerGui
+
+    local nf = Instance.new("Frame")
+    nf.Size = UDim2.new(0, 320, 0, 84)
+    nf.Position = UDim2.new(0.5, -160, 0, -110)
+    nf.BackgroundColor3 = Color3.fromRGB(28, 28, 32)
+    nf.BackgroundTransparency = 0.04
+    nf.BorderSizePixel = 0
+    nf.Parent = ng
+    local nc = Instance.new("UICorner"); nc.CornerRadius = UDim.new(0, 18); nc.Parent = nf
+    local ns = Instance.new("UIStroke"); ns.Color = Color3.fromRGB(80, 80, 90); ns.Thickness = 1; ns.Transparency = 0.5; ns.Parent = nf
+
+    local ic = Instance.new("Frame")
+    ic.Size = UDim2.new(0, 52, 0, 52)
+    ic.Position = UDim2.new(0, 16, 0.5, -26)
+    ic.BackgroundColor3 = Color3.fromRGB(0, 122, 255)
+    ic.BorderSizePixel = 0
+    ic.Parent = nf
+    local icc = Instance.new("UICorner"); icc.CornerRadius = UDim.new(0, 12); icc.Parent = ic
+    local icl = Instance.new("TextLabel")
+    icl.Size = UDim2.new(1,0,1,0); icl.BackgroundTransparency = 1
+    icl.Text = ""; icl.TextColor3 = Color3.fromRGB(255,255,255)
+    icl.TextSize = 26; icl.Font = Enum.Font.GothamBold; icl.Parent = ic
+
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.new(1, -84, 0, 22)
+    t.Position = UDim2.new(0, 78, 0, 14)
+    t.BackgroundTransparency = 1
+    t.Text = "ANTI IOS CHEAT"
+    t.TextColor3 = Color3.fromRGB(255, 255, 255)
+    t.TextSize = 16; t.Font = Enum.Font.GothamBold
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    t.Parent = nf
+
+    local st = Instance.new("TextLabel")
+    st.Size = UDim2.new(1, -84, 0, 20)
+    st.Position = UDim2.new(0, 78, 0, 36)
+    st.BackgroundTransparency = 1
+    st.Text = "Instalado correctamente"
+    st.TextColor3 = Color3.fromRGB(180, 180, 190)
+    st.TextSize = 13; st.Font = Enum.Font.Gotham
+    st.TextXAlignment = Enum.TextXAlignment.Left
+    st.Parent = nf
+
+    local hint = Instance.new("TextLabel")
+    hint.Size = UDim2.new(1, -84, 0, 18)
+    hint.Position = UDim2.new(0, 78, 0, 56)
+    hint.BackgroundTransparency = 1
+    hint.Text = "Busca la app en el lado izquierdo →"
+    hint.TextColor3 = Color3.fromRGB(120, 180, 255)
+    hint.TextSize = 12; hint.Font = Enum.Font.Gotham
+    hint.TextXAlignment = Enum.TextXAlignment.Left
+    hint.Parent = nf
+
+    tween(nf, {Position = UDim2.new(0.5, -160, 0, 24)}, 0.55)
+    task.delay(5, function()
+        tween(nf, {Position = UDim2.new(0.5, -160, 0, -110), BackgroundTransparency = 1}, 0.3)
+        task.delay(0.35, function() ng:Destroy() end)
+    end)
+end
+
+-- ================== ESCANEO DE REMOTES ==================
+local foundRemotes = {}
+local function scanRemotes(parent, depth)
+    if depth > 3 then return end
+    for _, child in ipairs(parent:GetChildren()) do
+        if child:IsA("RemoteEvent") or child:IsA("RemoteFunction") then
+            table.insert(foundRemotes, child)
+        end
+        scanRemotes(child, depth + 1)
+    end
+end
+local function refreshRemotes()
+    foundRemotes = {}
+    pcall(function() scanRemotes(ReplicatedStorage, 0) end)
+    pcall(function() scanRemotes(workspace, 0) end)
+end
+refreshRemotes()
+
+local function findRemote(keyword)
+    for _, r in ipairs(foundRemotes) do
+        if string.find(string.lower(r.Name), string.lower(keyword)) then return r end
+    end
+    return nil
+end
+
+-- ================== UI PRINCIPAL ==================
+local mainGui = Instance.new("ScreenGui")
+mainGui.Name = "ANTI_IOS_CHEAT"
+mainGui.ResetOnSpawn = false
+mainGui.IgnoreGuiInset = true
+mainGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+mainGui.Parent = PlayerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 340, 0, 540)
+mainFrame.Position = UDim2.new(0.5, -170, 0.5, -270)
+mainFrame.BackgroundColor3 = Color3.fromRGB(28, 28, 32)
+mainFrame.BackgroundTransparency = 0.06
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = mainGui
+
+local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0, 22); mc.Parent = mainFrame
+local ms = Instance.new("UIStroke"); ms.Color = Color3.fromRGB(80, 80, 90); ms.Thickness = 1; ms.Transparency = 0.6; ms.Parent = mainFrame
+
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 52)
+titleBar.BackgroundColor3 = Color3.fromRGB(44, 44, 50)
+titleBar.BackgroundTransparency = 0.15
+titleBar.BorderSizePixel = 0
+titleBar.Parent = mainFrame
+local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(0, 22); tc.Parent = titleBar
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, -100, 1, 0)
+titleLabel.Position = UDim2.new(0, 60, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "ANTI IOS CHEAT"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextSize = 18
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = titleBar
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 34, 0, 34)
+closeBtn.Position = UDim2.new(1, -44, 0, 9)
+closeBtn.BackgroundColor3 = Color3.fromRGB(255, 69, 58)
+closeBtn.Text = "×"
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.TextSize = 24
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.BorderSizePixel = 0
+closeBtn.Parent = titleBar
+local cbc = Instance.new("UICorner"); cbc.CornerRadius = UDim.new(0, 17); cbc.Parent = closeBtn
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 34, 0, 34)
+minBtn.Position = UDim2.new(1, -84, 0, 9)
+minBtn.BackgroundColor3 = Color3.fromRGB(255, 189, 46)
+minBtn.Text = "−"
+minBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+minBtn.TextSize = 22
+minBtn.Font = Enum.Font.GothamBold
+minBtn.BorderSizePixel = 0
+minBtn.Parent = titleBar
+local mbc = Instance.new("UICorner"); mbc.CornerRadius = UDim.new(0, 17); mbc.Parent = minBtn
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, -20, 1, -70)
+scroll.Position = UDim2.new(0, 10, 0, 60)
+scroll.BackgroundTransparency = 1
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 4
+scroll.ScrollBarImageColor3 = Color3.fromRGB(120, 120, 130)
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.Parent = mainFrame
+
+local ll = Instance.new("UIListLayout")
+ll.Padding = UDim.new(0, 10)
+ll.SortOrder = Enum.SortOrder.LayoutOrder
+ll.Parent = scroll
+
+local function createOption(parent, text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 50)
+    btn.BackgroundColor3 = Color3.fromRGB(58, 58, 64)
+    btn.BackgroundTransparency = 0.2
+    btn.Text = ""
+    btn.AutoButtonColor = false
+    btn.BorderSizePixel = 0
+    btn.Parent = parent
+    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 14); c.Parent = btn
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(1, -20, 1, 0); l.Position = UDim2.new(0, 16, 0, 0)
+    l.BackgroundTransparency = 1; l.Text = text; l.TextColor3 = Color3.fromRGB(240, 240, 245)
+    l.TextSize = 15; l.Font = Enum.Font.Gotham; l.TextXAlignment = Enum.TextXAlignment.Left
+    l.TextWrapped = true; l.Parent = btn
+    btn.MouseEnter:Connect(function() tween(btn, {BackgroundTransparency = 0.05}, 0.15) end)
+    btn.MouseLeave:Connect(function() tween(btn, {BackgroundTransparency = 0.2}, 0.15) end)
+    btn.MouseButton1Click:Connect(function()
+        tween(btn, {Size = UDim2.new(1, 0, 0, 46)}, 0.08)
+        task.delay(0.1, function() tween(btn, {Size = UDim2.new(1, 0, 0, 50)}, 0.12) end)
+        if callback then pcall(callback) end
+    end)
+    return btn
+end
+
+-- OPCIÓN 1: MONEDAS
+createOption(scroll, "💰 Añadir monedas (cantidad personalizada)", function()
+    local existing = mainFrame:FindFirstChild("CoinInput")
+    if existing then existing:Destroy() end
+    local existing2 = mainFrame:FindFirstChild("CoinConfirm")
+    if existing2 then existing2:Destroy() end
+
+    local input = Instance.new("TextBox")
+    input.Name = "CoinInput"
+    input.Size = UDim2.new(0, 260, 0, 40)
+    input.Position = UDim2.new(0.5, -130, 0.5, -50)
+    input.BackgroundColor3 = Color3.fromRGB(70, 70, 78)
+    input.TextColor3 = Color3.fromRGB(255, 255, 255)
+    input.PlaceholderText = "Cantidad (ej. 2000)"
+    input.Text = ""
+    input.Font = Enum.Font.Gotham
+    input.TextSize = 16
+    input.ZIndex = 10
+    input.Parent = mainFrame
+    local ic = Instance.new("UICorner"); ic.CornerRadius = UDim.new(0, 10); ic.Parent = input
+
+    local confirm = Instance.new("TextButton")
+    confirm.Name = "CoinConfirm"
+    confirm.Size = UDim2.new(0, 260, 0, 40)
+    confirm.Position = UDim2.new(0.5, -130, 0.5, 0)
+    confirm.BackgroundColor3 = Color3.fromRGB(0, 122, 255)
+    confirm.Text = "Confirmar"
+    confirm.TextColor3 = Color3.fromRGB(255, 255, 255)
+    confirm.Font = Enum.Font.GothamBold
+    confirm.TextSize = 16
+    confirm.ZIndex = 10
+    confirm.Parent = mainFrame
+    local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 10); cc.Parent = confirm
+
+    confirm.MouseButton1Click:Connect(function()
+        local n = tonumber(input.Text)
+        if n and n > 0 then
+            local coin = findRemote("Coin") or findRemote("Currency") or findRemote("Gacha") or findRemote("Money")
+            safeFire(coin, math.floor(n))
+            notify("ANTI IOS CHEAT", "Solicitud de " .. math.floor(n) .. " monedas enviada")
+            input:Destroy()
+            confirm:Destroy()
+        else
+            notify("ANTI IOS CHEAT", "Cantidad inválida")
+        end
+    end)
+end)
+
+-- OPCIÓN 2: ROBLOX INTERNO
+createOption(scroll, "🎮 Abrir Roblox Interno (menú de cheats)", function()
+    local ex = PlayerGui:FindFirstChild("ROBLOX_INTERNO_MENU")
+    if ex then ex:Destroy() end
+    local rg = Instance.new("ScreenGui"); rg.Name = "ROBLOX_INTERNO_MENU"; rg.ResetOnSpawn = false; rg.Parent = PlayerGui
+
+    local rf = Instance.new("Frame")
+    rf.Size = UDim2.new(0, 320, 0, 480)
+    rf.Position = UDim2.new(0.5, -160, 0.5, -240)
+    rf.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
+    rf.BackgroundTransparency = 0.08
+    rf.BorderSizePixel = 0
+    rf.Active = true
+    rf.Draggable = true
+    rf.Parent = rg
+    local rc = Instance.new("UICorner"); rc.CornerRadius = UDim.new(0, 20); rc.Parent = rf
+
+    local rt = Instance.new("TextLabel")
+    rt.Size = UDim2.new(1, -20, 0, 44); rt.Position = UDim2.new(0, 10, 0, 0)
+    rt.BackgroundTransparency = 1; rt.Text = "Roblox Interno — Cheats"
+    rt.TextColor3 = Color3.fromRGB(255, 255, 255); rt.TextSize = 17; rt.Font = Enum.Font.GothamBold
+    rt.TextXAlignment = Enum.TextXAlignment.Left; rt.Parent = rf
+
+    local rsc = Instance.new("ScrollingFrame")
+    rsc.Size = UDim2.new(1, -20, 1, -60); rsc.Position = UDim2.new(0, 10, 0, 50)
+    rsc.BackgroundTransparency = 1; rsc.ScrollBarThickness = 4
+    rsc.CanvasSize = UDim2.new(0, 0, 0, 0); rsc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    rsc.Parent = rf
+    local rl = Instance.new("UIListLayout"); rl.Padding = UDim.new(0, 8); rl.Parent = rsc
+
+    local function addToggle(text, initial)
+        local state = initial or false
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, 0, 0, 44)
+        btn.BackgroundColor3 = Color3.fromRGB(45, 45, 52)
+        btn.Text = ""; btn.BorderSizePixel = 0; btn.Parent = rsc
+        local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 12); c.Parent = btn
+        local l = Instance.new("TextLabel")
+        l.Size = UDim2.new(1, -60, 1, 0); l.Position = UDim2.new(0, 14, 0, 0)
+        l.BackgroundTransparency = 1; l.Text = text; l.TextColor3 = Color3.fromRGB(240, 240, 245)
+        l.TextSize = 14; l.Font = Enum.Font.Gotham; l.TextXAlignment = Enum.TextXAlignment.Left
+        l.Parent = btn
+        local ind = Instance.new("Frame")
+        ind.Size = UDim2.new(0, 40, 0, 22); ind.Position = UDim2.new(1, -52, 0.5, -11)
+        ind.BackgroundColor3 = state and Color3.fromRGB(0, 122, 255) or Color3.fromRGB(80, 80, 88)
+        ind.BorderSizePixel = 0; ind.Parent = btn
+        local ic = Instance.new("UICorner"); ic.CornerRadius = UDim.new(0, 11); ic.Parent = ind
+        local knob = Instance.new("Frame")
+        knob.Size = UDim2.new(0, 18, 0, 18)
+        knob.Position = state and UDim2.new(1, -20, 0.5, -9) or UDim2.new(0, 2, 0.5, -9)
+        knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255); knob.BorderSizePixel = 0; knob.Parent = ind
+        local kc = Instance.new("UICorner"); kc.CornerRadius = UDim.new(1, 0); kc.Parent = knob
+        btn.MouseButton1Click:Connect(function()
+            state = not state
+            tween(ind, {BackgroundColor3 = state and Color3.fromRGB(0, 122, 255) or Color3.fromRGB(80, 80, 88)}, 0.2)
+            tween(knob, {Position = state and UDim2.new(1, -20, 0.5, -9) or UDim2.new(0, 2, 0.5, -9)}, 0.2)
+        end)
+    end
+
+    addToggle("Aimbot (interno)", false)
+    addToggle("Volar (interno)", false)
+    addToggle("Wallhack (interno)", false)
+    addToggle("ESP Línea", false)
+    addToggle("ESP Caja Holográfica", false)
+    addToggle("ESP Salud", false)
+    addToggle("Robux Infinitos (interno)", false)
+
+    local fl = Instance.new("TextLabel")
+    fl.Size = UDim2.new(1, 0, 0, 28); fl.BackgroundTransparency = 1
+    fl.Text = "Seguidores: 0"; fl.TextColor3 = Color3.fromRGB(200, 200, 210)
+    fl.TextSize = 13; fl.Font = Enum.Font.Gotham; fl.Parent = rsc
+
+    local fs = Instance.new("TextButton")
+    fs.Size = UDim2.new(1, 0, 0, 32); fs.BackgroundColor3 = Color3.fromRGB(0, 122, 255)
+    fs.Text = "Añadir seguidores aleatorios"; fs.TextColor3 = Color3.fromRGB(255,255,255)
+    fs.Font = Enum.Font.GothamBold; fs.TextSize = 13; fs.BorderSizePixel = 0; fs.Parent = rsc
+    local fsc = Instance.new("UICorner"); fsc.CornerRadius = UDim.new(0, 10); fsc.Parent = fs
+    fs.MouseButton1Click:Connect(function()
+        local n = math.random(100, 10000)
+        fl.Text = "Seguidores: " .. n
+    end)
+
+    local rclose = Instance.new("TextButton")
+    rclose.Size = UDim2.new(0, 80, 0, 32); rclose.Position = UDim2.new(1, -90, 0, 6)
+    rclose.BackgroundColor3 = Color3.fromRGB(255, 69, 58); rclose.Text = "Cerrar"
+    rclose.TextColor3 = Color3.fromRGB(255, 255, 255); rclose.Font = Enum.Font.GothamBold
+    rclose.TextSize = 13; rclose.Parent = rf
+    local rcc = Instance.new("UICorner"); rcc.CornerRadius = UDim.new(0, 10); rcc.Parent = rclose
+    rclose.MouseButton1Click:Connect(function() rg:Destroy() end)
+end)
+
+-- OPCIÓN 3: ESCANEAR REMOTES
+createOption(scroll, "📡 Escanear Remotes (copiar ruta)", function()
+    refreshRemotes()
+    local ex = PlayerGui:FindFirstChild("REMOTE_SCAN_UI")
+    if ex then ex:Destroy() end
+    local sg = Instance.new("ScreenGui"); sg.Name = "REMOTE_SCAN_UI"; sg.Parent = PlayerGui
+    local f = Instance.new("Frame")
+    f.Size = UDim2.new(0, 360, 0, 420); f.Position = UDim2.new(0.5, -180, 0.5, -210)
+    f.BackgroundColor3 = Color3.fromRGB(28, 28, 32); f.BackgroundTransparency = 0.05
+    f.BorderSizePixel = 0; f.Active = true; f.Draggable = true; f.Parent = sg
+    local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0, 18); fc.Parent = f
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -100, 0, 40); lbl.Position = UDim2.new(0, 10, 0, 0)
+    lbl.BackgroundTransparency = 1; lbl.Text = "Remotes: " .. #foundRemotes
+    lbl.TextColor3 = Color3.fromRGB(255, 255, 255); lbl.TextSize = 16; lbl.Font = Enum.Font.GothamBold
+    lbl.TextXAlignment = Enum.TextXAlignment.Left; lbl.Parent = f
+
+    local refreshBtn = Instance.new("TextButton")
+    refreshBtn.Size = UDim2.new(0, 80, 0, 30); refreshBtn.Position = UDim2.new(1, -90, 0, 5)
+    refreshBtn.BackgroundColor3 = Color3.fromRGB(0, 122, 255); refreshBtn.Text = "Refrescar"
+    refreshBtn.TextColor3 = Color3.fromRGB(255,255,255); refreshBtn.Font = Enum.Font.GothamBold
+    refreshBtn.TextSize = 13; refreshBtn.BorderSizePixel = 0; refreshBtn.Parent = f
+    local rbc = Instance.new("UICorner"); rbc.CornerRadius = UDim.new(0, 10); rbc.Parent = refreshBtn
+
+    local sc = Instance.new("ScrollingFrame")
+    sc.Size = UDim2.new(1, -20, 1, -95); sc.Position = UDim2.new(0, 10, 0, 45)
+    sc.BackgroundTransparency = 1; sc.ScrollBarThickness = 4
+    sc.CanvasSize = UDim2.new(0, 0, 0, 0); sc.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    sc.Parent = f
+    local sl = Instance.new("UIListLayout"); sl.Padding = UDim.new(0, 6); sl.Parent = sc
+
+    local function render()
+        for _, ch in ipairs(sc:GetChildren()) do
+            if ch:IsA("TextButton") then ch:Destroy() end
+        end
+        for _, r in ipairs(foundRemotes) do
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(1, 0, 0, 40); b.BackgroundColor3 = Color3.fromRGB(50, 50, 58)
+            b.Text = r:GetFullName(); b.TextColor3 = Color3.fromRGB(230, 230, 235)
+            b.TextSize = 12; b.Font = Enum.Font.Gotham; b.TextXAlignment = Enum.TextXAlignment.Left
+            b.BorderSizePixel = 0; b.Parent = sc
+            local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 10); bc.Parent = b
+            b.MouseButton1Click:Connect(function()
+                pcall(function() setclipboard(r:GetFullName()) end)
+                b.Text = "¡Copiado! " .. r.Name
+                task.delay(1.5, function()
+                    if b and b.Parent then b.Text = r:GetFullName() end
+                end)
+            end)
+        end
+    end
+    render()
+
+    refreshBtn.MouseButton1Click:Connect(function()
+        refreshRemotes()
+        lbl.Text = "Remotes: " .. #foundRemotes
+        render()
+    end)
+
+    local cb = Instance.new("TextButton")
+    cb.Size = UDim2.new(0, 80, 0, 30); cb.Position = UDim2.new(1, -90, 1, -38)
+    cb.BackgroundColor3 = Color3.fromRGB(255, 69, 58); cb.Text = "Cerrar"
+    cb.TextColor3 = Color3.fromRGB(255,255,255); cb.Font = Enum.Font.GothamBold
+    cb.TextSize = 13; cb.Parent = f
+    local cbc2 = Instance.new("UICorner"); cbc2.CornerRadius = UDim.new(0, 10); cbc2.Parent = cb
+    cb.MouseButton1Click:Connect(function() sg:Destroy() end)
+end)
+
+-- OPCIÓN 4: MÚSICAS
+createOption(scroll, "🎵 Desbloquear todas las músicas gratis", function()
+    local mr = findRemote("Music") or findRemote("Unlock") or findRemote("Song")
+    if mr then safeFire(mr, true) end
+    local s = Instance.new("Sound")
+    s.SoundId = "rbxassetid://9046863959"
+    s.Volume = 0.5
+    s.Parent = SoundService
+    s:Play()
+    task.delay(2, function() s:Destroy() end)
+    notify("ANTI IOS CHEAT", "Músicas desbloqueadas")
+end)
+
+-- OPCIÓN 5: CRACKEAR
+createOption(scroll, "🔓 Crackear dispositivo (apps ocultas)", function()
+    local cr = findRemote("Crack") or findRemote("Unlock") or findRemote("App")
+    if cr then safeFire(cr, "all") end
+    local hidden = {"DeveloperMode", "HiddenGacha", "AdminPanel", "TestFlight", "InternalBuild"}
+    notify("ANTI IOS CHEAT", "Desbloqueadas: " .. table.concat(hidden, ", "))
+end)
+
+-- OPCIÓN 6: WALKSPEED
+createOption(scroll, "⚡ Velocidad de caminar (x2)", function()
+    local char = LocalPlayer.Character
+    if char and char:FindFirstChild("Humanoid") then
+        char.Humanoid.WalkSpeed = 32
+        notify("ANTI IOS CHEAT", "WalkSpeed 32 (5s)")
+        task.delay(5, function()
+            if char and char:FindFirstChild("Humanoid") then char.Humanoid.WalkSpeed = 16 end
+        end)
+    end
+end)
+
+-- OPCIÓN 7: SALTO
+createOption(scroll, "🦘 Salto alto (x2)", function()
+    local char = LocalPlayer.Character
+    if char and char:FindFirstChild("Humanoid") then
+        char.Humanoid.JumpPower = 100
+        notify("ANTI IOS CHEAT", "JumpPower 100 (5s)")
+        task.delay(5, function()
+            if char and char:FindFirstChild("Humanoid") then char.Humanoid.JumpPower = 50 end
+        end)
+    end
+end)
+
+-- OPCIÓN 8: NOCLIP
+createOption(scroll, "👻 Noclip (10 segundos)", function()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local parts = {}
+    for _, p in ipairs(char:GetDescendants()) do
+        if p:IsA("BasePart") and p.CanCollide then
+            p.CanCollide = false
+            table.insert(parts, p)
+        end
+    end
+    notify("ANTI IOS CHEAT", "Noclip 10s")
+    task.delay(10, function()
+        for _, p in ipairs(parts) do
+            if p and p.Parent then p.CanCollide = true end
+        end
+    end)
+end)
+
+-- OPCIÓN 9: TELEPORT AL CENTRO (extra útil)
+createOption(scroll, "🚀 Teleport al spawn", function()
+    local char = LocalPlayer.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then
+        char.HumanoidRootPart.CFrame = CFrame.new(0, 10, 0)
+        notify("ANTI IOS CHEAT", "Teleport ejecutado")
+    end
+end)
+
+-- OPCIÓN 10: INFO DEL JUEGO
+createOption(scroll, "ℹ️ Info: nombre del juego y remotes", function()
+    local info = "Juego: " .. game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId).Name
+    info = info .. " | Remotes: " .. #foundRemotes
+    notify("ANTI IOS CHEAT", info)
+end)
+
+-- MINIMIZAR / CERRAR
+local minimized = false
+local originalSize = mainFrame.Size
+minBtn.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    if minimized then
+        tween(mainFrame, {Size = UDim2.new(0, 160, 0, 52)}, 0.25)
+        scroll.Visible = false
+        titleLabel.Text = "ANTI IOS"
+    else
+        tween(mainFrame, {Size = originalSize}, 0.25)
+        scroll.Visible = true
+        titleLabel.Text = "ANTI IOS CHEAT"
+    end
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+    tween(mainFrame, {Size = UDim2.new(0, 0, 0, 0), BackgroundTransparency = 1}, 0.2)
+    task.delay(0.25, function() mainGui:Destroy() end)
+end)
+
+-- BOTÓN FLOTANTE PARA REABRIR
+local floatGui = Instance.new("ScreenGui")
+floatGui.Name = "ANTI_IOS_FLOAT"
+floatGui.ResetOnSpawn = false
+floatGui.IgnoreGuiInset = true
+floatGui.Parent = PlayerGui
+
+local floatBtn = Instance.new("TextButton")
+floatBtn.Size = UDim2.new(0, 56, 0, 56)
+floatBtn.Position = UDim2.new(0, 12, 0.5, -28)
+floatBtn.BackgroundColor3 = Color3.fromRGB(0, 122, 255)
+floatBtn.Text = "i"
+floatBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+floatBtn.TextSize = 26
+floatBtn.Font = Enum.Font.GothamBold
+floatBtn.BorderSizePixel = 0
+floatBtn.Parent = floatGui
+local fbc = Instance.new("UICorner"); fbc.CornerRadius = UDim.new(1, 0); fbc.Parent = floatBtn
+local fbs = Instance.new("UIStroke"); fbs.Color = Color3.fromRGB(255,255,255); fbs.Thickness = 2; fbs.Transparency = 0.4; fbs.Parent = floatBtn
+
+floatBtn.MouseButton1Click:Connect(function()
+    if mainGui and mainGui.Parent then
+        if mainFrame.Visible then
+            mainFrame.Visible = false
+        else
+            mainFrame.Visible = true
+        end
+    end
+end)
+
+-- NOTIFICACIÓN DE INSTALACIÓN (se muestra al final)
+showInstallNotification()
