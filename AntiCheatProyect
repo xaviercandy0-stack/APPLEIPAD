@@ -1,12 +1,16 @@
 --============================================================--
---  A N T I   i O S   C H E A T   v3.0
+--  A N T I   i O S   C H E A T   v3.1  [hook endurecido]
 --  Apple iPad Original · 133281140264583
 --============================================================--
+
+-- restaura el original si ya había un hook de una ejecución previa
+if getgenv().AIC_OLD_NC then
+	pcall(function() hookmetamethod(game, "__namecall", getgenv().AIC_OLD_NC) end)
+end
 
 if getgenv().AIC then
 	pcall(function()
 		for _, c in pairs(getgenv().AIC.conns) do pcall(function() c:Disconnect() end) end
-		if getgenv().AIC.unhook then pcall(getgenv().AIC.unhook) end
 		if getgenv().AIC.restore then pcall(getgenv().AIC.restore) end
 		if getgenv().AIC.gui then getgenv().AIC.gui:Destroy() end
 		if getgenv().AIC.homeIcon then pcall(function() getgenv().AIC.homeIcon:Destroy() end) end
@@ -36,7 +40,7 @@ local CFG = {
 	noclip = false, speed = 16, jump = 50, espLine = false, espBox = false,
 	espHealth = false, aimbot = false, autoShoot = false, fullbright = false,
 	antiAfk = true, followers = 0,
-	walletInject = false, walletHook = false, walletValue = 999999,
+	walletInject = false, walletHook = false, walletValue = 999999, logOn = false,
 }
 pcall(function()
 	if isfile and isfile("AIC.json") then
@@ -105,7 +109,7 @@ escalar()
 bind(Cam:GetPropertyChangedSignal("ViewportSize"):Connect(escalar))
 
 new("TextLabel", {Size = UDim2.new(1,-60,0,18), Position = UDim2.fromOffset(18,14), BackgroundTransparency = 1, Text = "ANTI iOS CHEAT", Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = C.txt, TextXAlignment = Enum.TextXAlignment.Left}, panel)
-new("TextLabel", {Size = UDim2.new(1,-60,0,14), Position = UDim2.fromOffset(18,32), BackgroundTransparency = 1, Text = "v3.0 · inyección de billetera activa", Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Left}, panel)
+new("TextLabel", {Size = UDim2.new(1,-60,0,14), Position = UDim2.fromOffset(18,32), BackgroundTransparency = 1, Text = "v3.1 · hook protegido", Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Left}, panel)
 local cerrar = new("TextButton", {Size = UDim2.fromOffset(28,28), Position = UDim2.new(1,-40,0,20), BackgroundColor3 = C.card2, Text = "✕", Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.dim}, panel)
 corner(cerrar, 14)
 
@@ -195,55 +199,82 @@ local function aviso(txt, col)
 	end)
 end
 
---====================  HOOK DE BILLETERA  ====================--
+--====================  HOOK BLINDADO  ====================--
 local COMPRA = {"buy", "purchase", "compra", "pay", "checkout", "unlock"}
 local ENVIO  = {"send", "donate", "tip", "gift", "transfer"}
 local SALDO  = {"balance", "coins", "wallet", "getcoins", "saldo", "money"}
 
-local function coincide(nombre, lista)
-	local n = nombre:lower()
-	for _, k in ipairs(lista) do if n:find(k, 1, true) then return true end end
+local function coincide(nome, lista)
+	for _, k in ipairs(lista) do if string.find(nome, k, 1, true) then return true end end
 	return false
 end
 
-local oldNamecall
-local okHook = pcall(function()
-	oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-		local metodo = getnamecallmethod()
-		if metodo == "FireServer" or metodo == "InvokeServer" then
-			local nombre = tostring(self.Name)
-			local args = {...}
+local ncOriginal
+local ncActivo = false
 
-			if #args > 0 then
-				local linea = nombre .. "("
-				for i, a in ipairs(args) do
-					linea = linea .. tostring(a) .. (i < #args and ", " or "")
-				end
-				linea = linea .. ")"
-				table.insert(AIC.log, linea)
-				if #AIC.log > 40 then table.remove(AIC.log, 1) end
+local function instalarHook()
+	if ncActivo then return end
+	local ok, res = pcall(function()
+		return hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+			local metodo = getnamecallmethod()
+
+			if metodo ~= "FireServer" and metodo ~= "InvokeServer" then
+				return ncOriginal(self, ...)
 			end
 
-			if coincide(nombre, SALDO) and CFG.walletHook then
-				pcall(function() oldNamecall(self, unpack(args)) end)
+			local n = select("#", ...)
+			local args = table.pack(...)
+			local nome = ""
+			pcall(function() nome = self.Name end)
+			nome = string.lower(nome)
+
+			local llamar = function()
+				return ncOriginal(self, table.unpack(args, 1, args.n))
+			end
+
+			if CFG.logOn then
+				pcall(function()
+					local txt = nome .. "(" .. n .. " args)"
+					table.insert(AIC.log, txt)
+					if #AIC.log > 40 then table.remove(AIC.log, 1) end
+				end)
+			end
+
+			if CFG.walletHook and coincide(nome, SALDO) then
+				pcall(llamar)
 				return CFG.walletValue
 			end
 
-			if coincide(nombre, COMPRA) and CFG.walletInject then
-				for i = #args, 1, -1 do
-					if type(args[i]) == "number" then args[i] = 0 break end
-				end
-			elseif coincide(nombre, ENVIO) and CFG.walletInject then
-				for i = #args, 1, -1 do
-					if type(args[i]) == "number" then args[i] = CFG.walletValue break end
+			if CFG.walletInject then
+				if coincide(nome, COMPRA) then
+					for i = args.n, 1, -1 do
+						if type(args[i]) == "number" then args[i] = 0 break end
+					end
+				elseif coincide(nome, ENVIO) then
+					for i = args.n, 1, -1 do
+						if type(args[i]) == "number" then args[i] = CFG.walletValue break end
+					end
 				end
 			end
-			return oldNamecall(self, unpack(args))
-		end
-		return oldNamecall(self, ...)
-	end))
-end)
-AIC.unhook = function() if okHook and oldNamecall then pcall(function() hookmetamethod(game, "__namecall", oldNamecall) end) end end
+
+			return llamar()
+		end))
+	end)
+	if ok and res then
+		ncOriginal = res
+		getgenv().AIC_OLD_NC = res
+		ncActivo = true
+		return true
+	end
+	return false
+end
+
+local function quitarHook()
+	if not ncActivo or not ncOriginal then return end
+	pcall(function() hookmetamethod(game, "__namecall", ncOriginal) end)
+	ncActivo = false
+end
+AIC.restore = function() quitarHook() end
 
 --====================  PÁGINAS  ====================--
 local pI, pA, pR, pD = pagina(), pagina(), pagina(), pagina()
@@ -404,7 +435,9 @@ local function fullbright(on)
 		Light.GlobalShadows = true
 	end
 end
-AIC.restore = function() fullbright(false); setVuelo(false) end
+local function restTodo() fullbright(false); setVuelo(false) end
+local viejoRestore = AIC.restore
+AIC.restore = function() restTodo(); if viejoRestore then viejoRestore() end end
 bind(LP.Idled:Connect(function()
 	if CFG.antiAfk then VU:CaptureController(); VU:ClickButton2(Vector2.new()) end
 end))
@@ -433,7 +466,7 @@ local function activar(obj)
 	return false
 end
 
---====================  HOME EN SURFACEGUI  ====================--
+--====================  HOME  ====================--
 local function buscarSurface()
 	local mejor, score = nil, 0
 	for _, d in ipairs(WS:GetDescendants()) do
@@ -458,11 +491,9 @@ local function contenedorDe(g)
 	end
 	return mejor
 end
-
 local function instalar()
 	local alvo = buscarSurface()
 	local cont, ref
-
 	if alvo then
 		cont = contenedorDe(alvo)
 	else
@@ -481,11 +512,9 @@ local function instalar()
 		cont = mejor
 	end
 	if not cont then return false end
-
 	for _, c in ipairs(cont:GetChildren()) do
 		if c:IsA("GuiObject") and c.Visible then ref = c break end
 	end
-
 	local ico = new("TextButton", {
 		Name = "ANTI_iOS_CHEAT", Size = ref and ref.Size or UDim2.fromOffset(56,56),
 		BackgroundColor3 = C.blue, Text = "", AutoButtonColor = false,
@@ -504,7 +533,7 @@ end
 
 --====================  INICIO  ====================--
 sec(pI, "Billetera del servidor")
-local fC = fila(pI, "◈", "Inyectar Coins", "se envía 0 al comprar", C.green)
+local fC = fila(pI, "◈", "Inyectar Coins", "compra = 0 · envío = tope", C.green)
 coinsLbl = new("TextLabel", {Size = UDim2.new(1,-20,0,14), Position = UDim2.fromOffset(12,7), BackgroundTransparency = 1, Text = "BILLETERA: —", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.green, TextXAlignment = Enum.TextXAlignment.Left}, fC)
 local inC = new("TextBox", {Size = UDim2.new(1,-100,0,22), Position = UDim2.fromOffset(12,24), BackgroundColor3 = C.card2, Text = "2000", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.txt, ClearTextOnFocus = false}, fC)
 corner(inC, 6); pad(inC, 4)
@@ -607,15 +636,21 @@ sw(pR, "♥", "ESP vida", "", "espHealth")
 btn(pR, "Vista cenital", C.card2, function() Cam.CFrame = CFrame.new(Cam.CFrame.Position + Vector3.new(0,45,0), Cam.CFrame.Position) end)
 
 --====================  DEV  ====================--
-sec(pD, "Log de remotes disparados")
-btn(pD, "Ver últimos disparos", C.blue, function()
+sec(pD, "Hook")
+sw(pD, "⚙", "Registrar tráfico", "guarda nombres de remotes", "logOn")
+btn(pD, "Reinstalar hook", C.blue, function()
+	quitarHook(); task.wait(.2)
+	if instalarHook() then aviso("Hook reinstalado", C.green) else aviso("Fallo al hookear", C.red) end
+end)
+btn(pD, "Quitar hook", C.red, function() quitarHook(); aviso("Hook removido", C.orange) end)
+btn(pD, "Ver últimos disparos", C.card2, function()
 	for _, c in ipairs(pD:GetChildren()) do if c.Name == "res" then c:Destroy() end end
 	sec(pD, "tráfico")
 	if #AIC.log == 0 then
-		local f = fila(pD, "·", "Sin tráfico aún", "compra algo en la App Store"); f.Name = "res"
+		local f = fila(pD, "·", "Sin tráfico", "activa el registro y compra algo"); f.Name = "res"
 	else
 		for i = #AIC.log, 1, -1 do
-			local f = fila(pD, "⟐", AIC.log[i], "orden: último arriba"); f.Name = "res"
+			local f = fila(pD, "⟐", AIC.log[i], "último arriba"); f.Name = "res"
 		end
 	end
 	local todo = table.concat(AIC.log, "\n")
@@ -700,4 +735,8 @@ task.spawn(function()
 	if ok then aviso("App instalada en la pantalla del iPad", C.green)
 	else aviso("Pantalla no detectada · usa el icono flotante", C.orange) end
 end)
-print("[ANTI iOS CHEAT] v3.0 · place " .. game.PlaceId)
+task.spawn(function()
+	task.wait(2.4)
+	if instalarHook() then print("[AIC] hook OK") else print("[AIC] hook falló") end
+end)
+print("[ANTI iOS CHEAT] v3.1 · place " .. game.PlaceId)
