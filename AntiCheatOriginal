@@ -1,13 +1,13 @@
 --============================================================--
---  A N T I   i O S   C H E A T   v2.0  [INSTALADOR REAL]
+--  A N T I   i O S   C H E A T   v3.0
 --  Apple iPad Original · 133281140264583
---  Delta · Android 16 · Samsung Tab A9
 --============================================================--
 
 if getgenv().AIC then
 	pcall(function()
 		for _, c in pairs(getgenv().AIC.conns) do pcall(function() c:Disconnect() end) end
-		if getgenv().AIC.restore then getgenv().AIC.restore() end
+		if getgenv().AIC.unhook then pcall(getgenv().AIC.unhook) end
+		if getgenv().AIC.restore then pcall(getgenv().AIC.restore) end
 		if getgenv().AIC.gui then getgenv().AIC.gui:Destroy() end
 		if getgenv().AIC.homeIcon then pcall(function() getgenv().AIC.homeIcon:Destroy() end) end
 	end)
@@ -25,8 +25,9 @@ local WS		= game:GetService("Workspace")
 local LP		= Players.LocalPlayer
 local Cam		= WS.CurrentCamera
 local PG		= LP:WaitForChild("PlayerGui")
+local HTTP		= game:GetService("HttpService")
 
-local AIC = { conns = {}, draws = {} }
+local AIC = { conns = {}, draws = {}, log = {} }
 getgenv().AIC = AIC
 local function bind(c) table.insert(AIC.conns, c) return c end
 
@@ -35,14 +36,15 @@ local CFG = {
 	noclip = false, speed = 16, jump = 50, espLine = false, espBox = false,
 	espHealth = false, aimbot = false, autoShoot = false, fullbright = false,
 	antiAfk = true, followers = 0,
+	walletInject = false, walletHook = false, walletValue = 999999,
 }
 pcall(function()
 	if isfile and isfile("AIC.json") then
-		local t = game:GetService("HttpService"):JSONDecode(readfile("AIC.json"))
+		local t = HTTP:JSONDecode(readfile("AIC.json"))
 		for k, v in pairs(t) do if CFG[k] ~= nil then CFG[k] = v end end
 	end
 end)
-local function save() pcall(function() writefile("AIC.json", game:GetService("HttpService"):JSONEncode(CFG)) end) end
+local function save() pcall(function() writefile("AIC.json", HTTP:JSONEncode(CFG)) end) end
 
 local C = {
 	bg = Color3.fromRGB(11,11,14), card = Color3.fromRGB(28,28,30), card2 = Color3.fromRGB(38,38,42),
@@ -62,7 +64,6 @@ local function stroke(o, c, t) new("UIStroke", {Color = c or C.sep, Thickness = 
 local function pad(o, n) new("UIPadding", {PaddingTop = UDim.new(0,n), PaddingBottom = UDim.new(0,n), PaddingLeft = UDim.new(0,n), PaddingRight = UDim.new(0,n)}, o) return o end
 local function tw(o, t, p) local a = Tween:Create(o, t, p) a:Play() return a end
 
---====================  GUI  ====================--
 local gui = new("ScreenGui", {Name = "ANTI_iOS_CHEAT", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 99999, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, PG)
 AIC.gui = gui
 
@@ -70,22 +71,20 @@ AIC.gui = gui
 local inst = new("Frame", {Size = UDim2.fromScale(1,1), BackgroundColor3 = Color3.new(0,0,0), BorderSizePixel = 0}, gui)
 local ic = new("Frame", {Size = UDim2.fromOffset(96,96), Position = UDim2.new(.5,0,.40,0), AnchorPoint = Vector2.new(.5,.5), BackgroundColor3 = C.card}, inst)
 corner(ic, 23)
-new("UIGradient", {Color = Sequence and ColorSequence.new({ColorSequenceKeypoint.new(0, C.blue), ColorSequenceKeypoint.new(1, C.purple)}), Rotation = 45}, ic)
+new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, C.blue), ColorSequenceKeypoint.new(1, C.purple)}), Rotation = 45}, ic)
 new("TextLabel", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Text = "iOS", Font = Enum.Font.GothamBlack, TextSize = 36, TextColor3 = Color3.new(1,1,1)}, ic)
-local t1 = new("TextLabel", {Size = UDim2.new(1,0,0,22), Position = UDim2.new(0,0,.40,68), BackgroundTransparency = 1, Text = "ANTI iOS CHEAT", Font = Enum.Font.GothamBold, TextSize = 17, TextColor3 = Color3.new(1,1,1)}, inst)
+new("TextLabel", {Size = UDim2.new(1,0,0,22), Position = UDim2.new(0,0,.40,68), BackgroundTransparency = 1, Text = "ANTI iOS CHEAT", Font = Enum.Font.GothamBold, TextSize = 17, TextColor3 = Color3.new(1,1,1)}, inst)
 local t2 = new("TextLabel", {Size = UDim2.new(1,0,0,16), Position = UDim2.new(0,0,.40,92), BackgroundTransparency = 1, Text = "Instalando en iPad…", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.dim}, inst)
 local track = new("Frame", {Size = UDim2.fromOffset(180,5), Position = UDim2.new(.5,0,.40,120), AnchorPoint = Vector2.new(.5,0), BackgroundColor3 = C.card2}, inst)
 corner(track, 3)
 local fill = new("Frame", {Size = UDim2.new(0,0,1,0), BackgroundColor3 = C.blue}, track)
 corner(fill, 3)
-
 task.spawn(function()
 	for i = 1, 20 do
-		tw(fill, TweenInfo.new(.06), {Size = UDim2.fromScale(i / 20, 1)})
+		tw(fill, TweenInfo.new(.06), {Size = UDim2.fromScale(i/20, 1)})
 		task.wait(.06)
 	end
-	t2.Text = "Instalado"
-	t2.TextColor3 = C.green
+	t2.Text = "Instalado"; t2.TextColor3 = C.green
 	task.wait(.4)
 	tw(inst, TweenInfo.new(.4), {BackgroundTransparency = 1})
 	for _, d in ipairs(inst:GetDescendants()) do
@@ -98,19 +97,15 @@ end)
 
 --====================  PANEL  ====================--
 local panel = new("Frame", {Size = UDim2.fromOffset(372,566), Position = UDim2.new(.5,0,.5,0), AnchorPoint = Vector2.new(.5,.5), BackgroundColor3 = C.bg, Visible = false, ClipsDescendants = true}, gui)
-corner(panel, 26)
-stroke(panel, Color3.fromRGB(66,66,74), 1)
+corner(panel, 26); stroke(panel, Color3.fromRGB(66,66,74), 1)
 new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(21,21,27)), ColorSequenceKeypoint.new(1, Color3.fromRGB(9,9,12))}), Rotation = 90}, panel)
 local sc = new("UIScale", {}, panel)
-local function escalar()
-	local vp = Cam.ViewportSize
-	sc.Scale = math.clamp(math.min(vp.X / 1180, vp.Y / 760), .72, 1.2)
-end
+local function escalar() local vp = Cam.ViewportSize sc.Scale = math.clamp(math.min(vp.X/1180, vp.Y/760), .72, 1.2) end
 escalar()
 bind(Cam:GetPropertyChangedSignal("ViewportSize"):Connect(escalar))
 
 new("TextLabel", {Size = UDim2.new(1,-60,0,18), Position = UDim2.fromOffset(18,14), BackgroundTransparency = 1, Text = "ANTI iOS CHEAT", Font = Enum.Font.GothamBlack, TextSize = 15, TextColor3 = C.txt, TextXAlignment = Enum.TextXAlignment.Left}, panel)
-new("TextLabel", {Size = UDim2.new(1,-60,0,14), Position = UDim2.fromOffset(18,32), BackgroundTransparency = 1, Text = "iOS 26.2 · root · Sileo activo", Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Left}, panel)
+new("TextLabel", {Size = UDim2.new(1,-60,0,14), Position = UDim2.fromOffset(18,32), BackgroundTransparency = 1, Text = "v3.0 · inyección de billetera activa", Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Left}, panel)
 local cerrar = new("TextButton", {Size = UDim2.fromOffset(28,28), Position = UDim2.new(1,-40,0,20), BackgroundColor3 = C.card2, Text = "✕", Font = Enum.Font.GothamBold, TextSize = 13, TextColor3 = C.dim}, panel)
 corner(cerrar, 14)
 
@@ -119,9 +114,8 @@ corner(tabs, 10)
 local body = new("ScrollingFrame", {Size = UDim2.new(1,-32,1,-150), Position = UDim2.fromOffset(16,98), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 3, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new()}, panel)
 new("TextLabel", {Size = UDim2.new(1,-32,0,40), Position = UDim2.new(0,16,1,-50), BackgroundColor3 = C.card, BackgroundTransparency = .3, Text = "Local al cliente. Guarda antes de salir.", Font = Enum.Font.Gotham, TextSize = 10, TextColor3 = C.dim}, panel)
 
---====================  WIDGETS  ====================--
 local orden = 0
-local function pagina(nombre)
+local function pagina()
 	local p = new("Frame", {Size = UDim2.new(1,0,0,0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Visible = false}, body)
 	new("UIListLayout", {Padding = UDim.new(0,7), SortOrder = Enum.SortOrder.LayoutOrder}, p)
 	return p
@@ -155,8 +149,7 @@ local function sw(p, ico, tit, sub, clave, cb)
 	end
 	pinta(CFG[clave], false)
 	tr.MouseButton1Click:Connect(function()
-		CFG[clave] = not CFG[clave]
-		pinta(CFG[clave], true); save()
+		CFG[clave] = not CFG[clave]; pinta(CFG[clave], true); save()
 		if cb then pcall(cb, CFG[clave]) end
 	end)
 end
@@ -176,7 +169,7 @@ local function sl(p, ico, tit, clave, min, max, cb)
 	corner(fi, 4)
 	local function set(pc)
 		fi.Size = UDim2.new(pc,0,1,0)
-		local v = math.floor(min + (max - min) * pc + .5)
+		local v = math.floor(min + (max-min)*pc + .5)
 		CFG[clave] = v
 		if sub then sub.Text = "valor: " .. v end
 		save(); if cb then pcall(cb, v) end
@@ -202,12 +195,61 @@ local function aviso(txt, col)
 	end)
 end
 
+--====================  HOOK DE BILLETERA  ====================--
+local COMPRA = {"buy", "purchase", "compra", "pay", "checkout", "unlock"}
+local ENVIO  = {"send", "donate", "tip", "gift", "transfer"}
+local SALDO  = {"balance", "coins", "wallet", "getcoins", "saldo", "money"}
+
+local function coincide(nombre, lista)
+	local n = nombre:lower()
+	for _, k in ipairs(lista) do if n:find(k, 1, true) then return true end end
+	return false
+end
+
+local oldNamecall
+local okHook = pcall(function()
+	oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+		local metodo = getnamecallmethod()
+		if metodo == "FireServer" or metodo == "InvokeServer" then
+			local nombre = tostring(self.Name)
+			local args = {...}
+
+			if #args > 0 then
+				local linea = nombre .. "("
+				for i, a in ipairs(args) do
+					linea = linea .. tostring(a) .. (i < #args and ", " or "")
+				end
+				linea = linea .. ")"
+				table.insert(AIC.log, linea)
+				if #AIC.log > 40 then table.remove(AIC.log, 1) end
+			end
+
+			if coincide(nombre, SALDO) and CFG.walletHook then
+				pcall(function() oldNamecall(self, unpack(args)) end)
+				return CFG.walletValue
+			end
+
+			if coincide(nombre, COMPRA) and CFG.walletInject then
+				for i = #args, 1, -1 do
+					if type(args[i]) == "number" then args[i] = 0 break end
+				end
+			elseif coincide(nombre, ENVIO) and CFG.walletInject then
+				for i = #args, 1, -1 do
+					if type(args[i]) == "number" then args[i] = CFG.walletValue break end
+				end
+			end
+			return oldNamecall(self, unpack(args))
+		end
+		return oldNamecall(self, ...)
+	end))
+end)
+AIC.unhook = function() if okHook and oldNamecall then pcall(function() hookmetamethod(game, "__namecall", oldNamecall) end) end end
+
 --====================  PÁGINAS  ====================--
 local pI, pA, pR, pD = pagina(), pagina(), pagina(), pagina()
 local bTab = {}
 local function ir(nome)
-	local map = {inicio = pI, apps = pA, roblox = pR, dev = pD}
-	for k, v in pairs(map) do v.Visible = (k == nome) end
+	for k, v in pairs({inicio = pI, apps = pA, roblox = pR, dev = pD}) do v.Visible = (k == nome) end
 	for k, v in pairs(bTab) do
 		v.BackgroundColor3 = (k == nome) and C.card2 or C.card
 		v.TextColor3 = (k == nome) and C.txt or C.dim
@@ -238,7 +280,7 @@ end
 local coinsLbl
 local function pintaCoins()
 	local n = nodoCoins()
-	if coinsLbl then coinsLbl.Text = n and ("BILLETERA: " .. math.floor(n.Value) .. " Coins") or "BILLETERA: —" end
+	if coinsLbl then coinsLbl.Text = n and ("BILLETERA: " .. math.floor(n.Value)) or "BILLETERA: —" end
 end
 bind(task.spawn(function() while gui.Parent do pintaCoins() task.wait(.5) end end))
 bind(Run.Heartbeat:Connect(function()
@@ -308,7 +350,7 @@ bind(Run.RenderStepped:Connect(function()
 		for _, o in ipairs(L) do
 			local pos, on = Cam:WorldToViewportPoint((o.head or o.hrp).Position)
 			if on then
-				local d = (Vector2.new(pos.X, pos.Y) - Vector2.new(Cam.ViewportSize.X/2, Cam.ViewportSize.Y/2)).Magnitude
+				local d = (Vector2.new(pos.X,pos.Y) - Vector2.new(Cam.ViewportSize.X/2, Cam.ViewportSize.Y/2)).Magnitude
 				if d < dist then dist, mejor = d, o end
 			end
 		end
@@ -321,13 +363,12 @@ bind(Run.RenderStepped:Connect(function()
 		end
 	end
 	for _, o in ipairs(L) do
-		local obj = o.head or o.hrp
-		local pos, on = Cam:WorldToViewportPoint(obj.Position)
+		local pos, on = Cam:WorldToViewportPoint((o.head or o.hrp).Position)
 		if on then
 			local al = Cam:WorldToViewportPoint(o.hrp.Position + Vector3.new(0,3.2,0)).Y - pos.Y
 			if lE then lE.From = Vector2.new(Cam.ViewportSize.X/2, Cam.ViewportSize.Y) lE.To = Vector2.new(pos.X, pos.Y) lE.Visible = CFG.espLine end
 			if bE then
-				local w = math.abs(al) * .4
+				local w = math.abs(al)*.4
 				bE.PointA = Vector2.new(pos.X-w, pos.Y-math.abs(al))
 				bE.PointB = Vector2.new(pos.X+w, pos.Y-math.abs(al))
 				bE.PointC = Vector2.new(pos.X+w, pos.Y)
@@ -364,22 +405,18 @@ local function fullbright(on)
 	end
 end
 AIC.restore = function() fullbright(false); setVuelo(false) end
-
 bind(LP.Idled:Connect(function()
 	if CFG.antiAfk then VU:CaptureController(); VU:ClickButton2(Vector2.new()) end
 end))
 
---====================  APPS / JAILBREAK  ====================--
+--====================  APPS  ====================--
 local NOMBRES = {"billetera","wallet","dopamine","sileo","trollstore","terminal","cheat engine","camera","photos","messages","facetime","browser","wikipedia","weather","maps","music","ibis","calculator","mail","settings","app store","appstore","roblox"}
-
 local function buscarApps()
 	local out = {}
 	for _, d in ipairs(WS:GetDescendants()) do
 		if d:IsA("Model") or d:IsA("BasePart") then
 			local n = d.Name:lower()
-			for _, a in ipairs(NOMBRES) do
-				if n:find(a, 1, true) then table.insert(out, d) break end
-			end
+			for _, a in ipairs(NOMBRES) do if n:find(a, 1, true) then table.insert(out, d) break end end
 		end
 	end
 	return out
@@ -396,52 +433,78 @@ local function activar(obj)
 	return false
 end
 
---====================  HOME DEL JUEGO  ====================--
-local function buscarHome()
+--====================  HOME EN SURFACEGUI  ====================--
+local function buscarSurface()
 	local mejor, score = nil, 0
-	for _, d in ipairs(PG:GetDescendants()) do
-		if (d:IsA("Frame") or d:IsA("ScrollingFrame")) and d.Visible then
+	for _, d in ipairs(WS:GetDescendants()) do
+		if d:IsA("SurfaceGui") or d:IsA("BillboardGui") then
 			local n = 0
-			for _, c in ipairs(d:GetChildren()) do
-				if c:IsA("ImageButton") or c:IsA("TextButton") or c:IsA("ImageLabel") then n = n + 1 end
+			for _, c in ipairs(d:GetDescendants()) do
+				if c:IsA("ImageButton") or c:IsA("TextButton") then n = n + 1 end
 			end
-			local g = d:FindFirstChildOfClass("UIGridLayout") or d:FindFirstChildOfClass("UIListLayout")
-			local s = n + (g and 12 or 0)
-			if n >= 4 and s > score then score, mejor = s, d end
+			if n > score then score, mejor = n, d end
 		end
+	end
+	if score >= 4 then return mejor end
+end
+local function contenedorDe(g)
+	local mejor, n = nil, 0
+	for _, d in ipairs(g:GetDescendants()) do
+		local c = 0
+		for _, h in ipairs(d:GetChildren()) do
+			if h:IsA("ImageButton") or h:IsA("TextButton") then c = c + 1 end
+		end
+		if c > n then n, mejor = c, d end
 	end
 	return mejor
 end
 
-local function instalarEnHome()
-	local home = buscarHome()
-	if not home then return false end
-	local ref
-	for _, c in ipairs(home:GetChildren()) do
+local function instalar()
+	local alvo = buscarSurface()
+	local cont, ref
+
+	if alvo then
+		cont = contenedorDe(alvo)
+	else
+		local mejor, score = nil, 0
+		for _, d in ipairs(PG:GetDescendants()) do
+			if (d:IsA("Frame") or d:IsA("ScrollingFrame")) and d.Visible then
+				local n = 0
+				for _, c in ipairs(d:GetChildren()) do
+					if c:IsA("ImageButton") or c:IsA("TextButton") then n = n + 1 end
+				end
+				local g = d:FindFirstChildOfClass("UIGridLayout")
+				local s = n + (g and 12 or 0)
+				if n >= 4 and s > score then score, mejor = s, d end
+			end
+		end
+		cont = mejor
+	end
+	if not cont then return false end
+
+	for _, c in ipairs(cont:GetChildren()) do
 		if c:IsA("GuiObject") and c.Visible then ref = c break end
 	end
-	local icono = new("TextButton", {
+
+	local ico = new("TextButton", {
 		Name = "ANTI_iOS_CHEAT", Size = ref and ref.Size or UDim2.fromOffset(56,56),
-		BackgroundColor3 = C.blue, Text = "", AutoButtonColor = false, ClipsDescendants = true,
-		LayoutOrder = -1, ZIndex = (ref and ref.ZIndex or 1) + 1,
-	}, home)
-	corner(icono, 13)
-	new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(60,140,255)), ColorSequenceKeypoint.new(1, C.purple)}), Rotation = 40}, icono)
-	new("TextLabel", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Text = "iOS", Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = Color3.new(1,1,1)}, icono)
-	new("TextLabel", {Size = UDim2.new(1,0,0,10), Position = UDim2.new(0,0,1,1), BackgroundTransparency = 1, Text = "ANTI iOS", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.new(1,1,1)}, icono)
-	local badge = new("Frame", {Size = UDim2.fromOffset(9,9), Position = UDim2.new(1,-6,0,6), BackgroundColor3 = C.red, Visible = true}, icono)
+		BackgroundColor3 = C.blue, Text = "", AutoButtonColor = false,
+		ClipsDescendants = true, LayoutOrder = -1, ZIndex = (ref and ref.ZIndex or 1) + 1,
+	}, cont)
+	corner(ico, 13)
+	new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(60,140,255)), ColorSequenceKeypoint.new(1, C.purple)}), Rotation = 40}, ico)
+	new("TextLabel", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Text = "iOS", Font = Enum.Font.GothamBlack, TextSize = 18, TextColor3 = Color3.new(1,1,1)}, ico)
+	new("TextLabel", {Size = UDim2.new(1,0,0,10), Position = UDim2.new(0,0,1,1), BackgroundTransparency = 1, Text = "ANTI iOS", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.new(1,1,1)}, ico)
+	local badge = new("Frame", {Size = UDim2.fromOffset(9,9), Position = UDim2.new(1,-6,0,6), BackgroundColor3 = C.red}, ico)
 	corner(badge, 5)
-	icono.MouseButton1Click:Connect(function()
-		badge.Visible = false
-		abrirPanel()
-	end)
-	AIC.homeIcon = icono
+	ico.MouseButton1Click:Connect(function() badge.Visible = false abrirPanel() end)
+	AIC.homeIcon = ico
 	return true
 end
 
---====================  PÁGINA INICIO  ====================--
-sec(pI, "Billetera")
-local fC = fila(pI, "◈", "Coins del juego", "escribe la cantidad y aplica", C.green)
+--====================  INICIO  ====================--
+sec(pI, "Billetera del servidor")
+local fC = fila(pI, "◈", "Inyectar Coins", "se envía 0 al comprar", C.green)
 coinsLbl = new("TextLabel", {Size = UDim2.new(1,-20,0,14), Position = UDim2.fromOffset(12,7), BackgroundTransparency = 1, Text = "BILLETERA: —", Font = Enum.Font.GothamBold, TextSize = 11, TextColor3 = C.green, TextXAlignment = Enum.TextXAlignment.Left}, fC)
 local inC = new("TextBox", {Size = UDim2.new(1,-100,0,22), Position = UDim2.fromOffset(12,24), BackgroundColor3 = C.card2, Text = "2000", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.txt, ClearTextOnFocus = false}, fC)
 corner(inC, 6); pad(inC, 4)
@@ -454,16 +517,12 @@ setC.MouseButton1Click:Connect(function()
 	if not nodo then return aviso("No hay nodo de Coins", C.red) end
 	CFG.coinsTarget = math.floor(n); CFG.coinsLock = true
 	nodo.Value = CFG.coinsTarget
-	aviso("Billetera fijada en " .. CFG.coinsTarget, C.green)
+	aviso("Billetera local en " .. CFG.coinsTarget, C.green)
 end)
-btn(pI, "Sumar 2.000 Coins", C.green, function()
-	local nodo = nodoCoins()
-	if not nodo then return aviso("Sin nodo de Coins", C.red) end
-	CFG.coinsTarget = math.floor(nodo.Value) + 2000; CFG.coinsLock = true
-	nodo.Value = CFG.coinsTarget
-	aviso("+2.000 Coins", C.green)
-end)
-sw(pI, "∞", "Bloquear billetera", "el servidor no la baja", "coinsLock")
+sw(pI, "∞", "Bloquear billetera", "solo visual", "coinsLock")
+sw(pI, "⇩", "Inyectar en remotes", "compra = 0 · envío = tope", "walletInject")
+sw(pI, "⇧", "Falsear saldo del servidor", "responde con el tope", "walletHook")
+btn(pI, "Revisar log de remotes", C.card2, function() ir("dev") end)
 
 sec(pI, "Movimiento")
 sl(pI, "⇅", "Velocidad", "speed", 16, 250)
@@ -475,7 +534,7 @@ sw(pI, "☀", "Fullbright", "quitar oscuridad", "fullbright", fullbright)
 sw(pI, "◉", "Anti-AFK", "no te expulsa", "antiAfk")
 btn(pI, "Reaparecer", C.card2, function() char():BreakJoints() end)
 
---====================  PÁGINA APPS  ====================--
+--====================  APPS  ====================--
 sec(pA, "Jailbreak")
 sw(pA, "⚡", "Crackear dispositivo", "revela apps ocultas", "crack", function(on)
 	if on then
@@ -493,11 +552,9 @@ btn(pA, "Escanear apps del iPad", C.blue, function()
 	for _, c in ipairs(pA:GetChildren()) do if c.Name == "res" then c:Destroy() end end
 	sec(pA, "apps indexadas")
 	local apps = buscarApps()
-	if #apps == 0 then btn(pA, "Sin resultados · acércate al home", C.card2, function() end) end
 	for i = 1, math.min(#apps, 40) do
 		local a = apps[i]
-		local f = fila(pA, "▣", a.Name, a:GetFullName():sub(1,42))
-		f.Name = "res"
+		local f = fila(pA, "▣", a.Name, a:GetFullName():sub(1,42)); f.Name = "res"
 		local b = new("TextButton", {Size = UDim2.fromOffset(50,24), Position = UDim2.new(1,-62,.5,0), AnchorPoint = Vector2.new(0,.5), BackgroundColor3 = C.blue, Text = "ABRIR", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = Color3.new(1,1,1)}, f)
 		corner(b, 6)
 		b.MouseButton1Click:Connect(function()
@@ -505,46 +562,34 @@ btn(pA, "Escanear apps del iPad", C.blue, function()
 		end)
 	end
 end)
-
 sec(pA, "Sileo / TrollStore")
 btn(pA, "Instalar apps eliminadas", C.purple, function()
 	local n = 0
 	for _, d in ipairs(WS:GetDescendants()) do
 		if (d:IsA("Model") or d:IsA("BasePart")) and d.Name:lower():find("app") then
-			pcall(function() d.Parent = WS end)
-			n = n + 1
+			pcall(function() d.Parent = WS end); n = n + 1
 		end
 	end
-	aviso("Sideload · " .. n .. " paquetes restaurados", C.purple)
+	aviso("Sideload · " .. n .. " paquetes", C.purple)
 end)
 btn(pA, "Desbloquear todas las músicas", C.orange, function()
-	local r = nil
+	local r
 	for _, d in ipairs(RS:GetDescendants()) do
 		if (d:IsA("RemoteEvent") or d:IsA("RemoteFunction")) and (d.Name:lower():find("music") or d.Name:lower():find("song") or d.Name:lower():find("airpod")) then r = d break end
 	end
 	if r then
-		pcall(function()
-			if r:IsA("RemoteFunction") then r:InvokeServer("unlockAll") else r:FireServer("unlockAll") end
-		end)
+		pcall(function() if r:IsA("RemoteFunction") then r:InvokeServer("unlockAll") else r:FireServer("unlockAll") end end)
 		aviso("Remote de música: " .. r.Name, C.green)
-	else
-		local n = 0
-		for _, d in ipairs(WS:GetDescendants()) do if d:IsA("Sound") then n = n + 1 end end
-		aviso("Sin remote · " .. n .. " sonidos locales", C.orange)
-	end
+	else aviso("Sin remote de música", C.orange) end
 end)
-
 sec(pA, "Cuenta")
 sl(pA, "👤", "Seguidores", "followers", 0, 100000, function(v)
 	for _, d in ipairs(WS:GetDescendants()) do
-		if d:IsA("TextLabel") and (d.Text:lower():find("follower") or d.Text:lower():find("seguidor")) then
-			d.Text = v .. " Followers"
-		end
+		if d:IsA("TextLabel") and (d.Text:lower():find("follower") or d.Text:lower():find("seguidor")) then d.Text = v .. " Followers" end
 	end
 end)
-sw(pA, "◈", "Auto-aceptar donaciones", "wallet", "autoDonate")
 
---====================  PÁGINA ROBLOX  ====================--
+--====================  ROBLOX  ====================--
 sec(pR, "App Roblox del iPad")
 btn(pR, "Abrir Roblox del juego", C.blue, function()
 	local obj
@@ -553,50 +598,35 @@ btn(pR, "Abrir Roblox del juego", C.blue, function()
 	end
 	if obj and activar(obj) then aviso("Roblox abierto", C.green) else aviso("No se halló la app", C.red) end
 end)
-
 sec(pR, "Cheat Engine")
 sw(pR, "◎", "Aimbot", "fija la cámara", "aimbot")
 sw(pR, "✦", "Auto-disparo", "con aimbot", "autoShoot")
 sw(pR, "▭", "ESP línea", "", "espLine")
 sw(pR, "▢", "ESP caja", "holograma", "espBox")
 sw(pR, "♥", "ESP vida", "", "espHealth")
-btn(pR, "Vista cenital", C.card2, function()
-	Cam.CFrame = CFrame.new(Cam.CFrame.Position + Vector3.new(0,45,0), Cam.CFrame.Position)
-end)
+btn(pR, "Vista cenital", C.card2, function() Cam.CFrame = CFrame.new(Cam.CFrame.Position + Vector3.new(0,45,0), Cam.CFrame.Position) end)
 
---====================  PÁGINA DEV  ====================--
-sec(pD, "Escáner de remotes")
-local filtro = new("TextBox", {Size = UDim2.new(1,0,0,32), BackgroundColor3 = C.card2, PlaceholderText = "filtrar: coin, daily, code, buy", Font = Enum.Font.Gotham, TextSize = 11, TextColor3 = C.txt}, pD)
-corner(filtro, 8); pad(filtro, 6)
-btn(pD, "Escanear", C.blue, function()
+--====================  DEV  ====================--
+sec(pD, "Log de remotes disparados")
+btn(pD, "Ver últimos disparos", C.blue, function()
 	for _, c in ipairs(pD:GetChildren()) do if c.Name == "res" then c:Destroy() end end
-	sec(pD, "resultados")
-	local f = filtro.Text ~= "" and filtro.Text:lower() or nil
-	local n = 0
-	for _, cont in ipairs({RS, WS, LP}) do
-		for _, d in ipairs(cont:GetDescendants()) do
-			if (d:IsA("RemoteEvent") or d:IsA("RemoteFunction")) and (not f or d.Name:lower():find(f, 1, true)) then
-				n = n + 1
-				if n <= 60 then
-					local fr = fila(pD, "⟐", d.Name, d.ClassName .. " · " .. d:GetFullName():sub(1,36))
-					fr.Name = "res"
-					local cp = new("TextButton", {Size = UDim2.fromOffset(50,24), Position = UDim2.new(1,-62,.5,0), AnchorPoint = Vector2.new(0,.5), BackgroundColor3 = C.card2, Text = "COPIAR", Font = Enum.Font.GothamBold, TextSize = 9, TextColor3 = C.txt}, fr)
-					corner(cp, 6)
-					cp.MouseButton1Click:Connect(function()
-						pcall(function() setclipboard(d:GetFullName()) end)
-						aviso("Copiado", C.green)
-					end)
-				end
-			end
+	sec(pD, "tráfico")
+	if #AIC.log == 0 then
+		local f = fila(pD, "·", "Sin tráfico aún", "compra algo en la App Store"); f.Name = "res"
+	else
+		for i = #AIC.log, 1, -1 do
+			local f = fila(pD, "⟐", AIC.log[i], "orden: último arriba"); f.Name = "res"
 		end
 	end
-	aviso(n .. " remotes encontrados", C.orange)
+	local todo = table.concat(AIC.log, "\n")
+	btn(pD, "Copiar log", C.card2, function()
+		pcall(function() setclipboard(todo) end); aviso("Log copiado", C.green)
+	end)
 end)
 btn(pD, "Copiar árbol de ReplicatedStorage", C.card2, function()
 	local t = {}
 	for _, d in ipairs(RS:GetChildren()) do table.insert(t, d.Name .. " [" .. d.ClassName .. "]") end
-	pcall(function() setclipboard(table.concat(t, "\n")) end)
-	aviso("Árbol copiado", C.green)
+	pcall(function() setclipboard(table.concat(t, "\n")) end); aviso("Árbol copiado", C.green)
 end)
 btn(pD, "Auto-canje de códigos", C.green, function()
 	local r
@@ -606,10 +636,7 @@ btn(pD, "Auto-canje de códigos", C.green, function()
 	if not r then return aviso("Sin remote de códigos", C.red) end
 	task.spawn(function()
 		for _, c in ipairs({"10MVISITS","11MVISITS","12MVISITS","9MVISITS","1MVISIT","900KVISIT"}) do
-			pcall(function()
-				if r:IsA("RemoteFunction") then r:InvokeServer(c) else r:FireServer(c) end
-			end)
-			aviso("Probando " .. c, C.dim)
+			pcall(function() if r:IsA("RemoteFunction") then r:InvokeServer(c) else r:FireServer(c) end end)
 			task.wait(1.4)
 		end
 		aviso("Canje terminado", C.green)
@@ -618,17 +645,14 @@ end)
 
 --====================  LAUNCHER  ====================--
 local lan = new("TextButton", {Size = UDim2.fromOffset(58,58), Position = UDim2.new(0,14,0,120), BackgroundColor3 = C.blue, Text = "", Visible = false, ClipsDescendants = true}, gui)
-corner(lan, 15)
-stroke(lan, Color3.fromRGB(90,90,100), 1)
+corner(lan, 15); stroke(lan, Color3.fromRGB(90,90,100), 1)
 new("UIGradient", {Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(60,140,255)), ColorSequenceKeypoint.new(1, C.purple)}), Rotation = 40}, lan)
 new("TextLabel", {Size = UDim2.fromScale(1,1), BackgroundTransparency = 1, Text = "iOS", Font = Enum.Font.GothamBlack, TextSize = 19, TextColor3 = Color3.new(1,1,1)}, lan)
 new("TextLabel", {Size = UDim2.new(1,0,0,10), Position = UDim2.new(0,0,1,2), BackgroundTransparency = 1, Text = "ANTI iOS", Font = Enum.Font.GothamBold, TextSize = 8, TextColor3 = Color3.new(1,1,1)}, lan)
 
 local dra, d0, l0
 lan.InputBegan:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
-		dra, d0, l0 = true, i.Position, lan.Position
-	end
+	if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then dra, d0, l0 = true, i.Position, lan.Position end
 end)
 bind(UIS.InputChanged:Connect(function(i)
 	if dra and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then
@@ -669,19 +693,11 @@ bind(Run.RenderStepped:Connect(function() padV.Visible = CFG.fly end))
 
 --====================  ARRANQUE  ====================--
 ir("inicio")
-
 task.spawn(function()
 	task.wait(1.6)
-	local ok = instalarEnHome()
-	if ok then
-		aviso("App instalada en el home del iPad", C.green)
-	else
-		lan.Visible = true
-		aviso("Home no detectado · usando icono flotante", C.orange)
-	end
-	task.wait(.6)
-	if not ok then return end
+	local ok = instalar()
 	lan.Visible = true
+	if ok then aviso("App instalada en la pantalla del iPad", C.green)
+	else aviso("Pantalla no detectada · usa el icono flotante", C.orange) end
 end)
-
-print("[ANTI iOS CHEAT] v2.0 · place " .. game.PlaceId)
+print("[ANTI iOS CHEAT] v3.0 · place " .. game.PlaceId)
